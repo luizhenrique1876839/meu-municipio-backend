@@ -1,13 +1,13 @@
 # Meu Município - Backend
 
-API REST em Node.js e Express para receber e consultar registros de localização associados a municípios do IBGE. Os dados são persistidos localmente em SQLite.
+API REST em Node.js e Express para receber e consultar registros de localização associados a municípios do IBGE. Os dados são persistidos em um arquivo JSON no próprio servidor, sem necessidade de instalar banco de dados ou ferramentas de compilação.
 
 ## Requisitos
-- Node.js LTS.
+- Node.js.
 
 ## Instalação e execução
-1. Clone este repositório.
-2. Entre na pasta do projeto pelo terminal.
+1. Baixe ou clone este repositório.
+2. Abra o terminal dentro da pasta do projeto.
 3. Execute `npm install`.
 4. Execute `npm start` para iniciar o servidor.
 5. O servidor ficará disponível na porta 3000.
@@ -35,7 +35,7 @@ Salva uma localização. Exemplo de corpo JSON:
 Retorna todos os registros salvos, do mais recente para o mais antigo.
 
 ## Persistência
-O banco SQLite é criado automaticamente em `data/municipios.db` na primeira execução. A pasta e o arquivo são gerados pelo servidor.
+O arquivo `data/localizacoes.json` é criado automaticamente na primeira execução. Os registros continuam salvos nesse arquivo mesmo depois que o servidor é encerrado e iniciado novamente.
 
 ## Integração com o aplicativo
 No aplicativo, configure o IPv4 do computador em `src/services/api.js`. O celular e o computador precisam estar na mesma rede Wi-Fi. Não use `localhost` no celular: nesse contexto, localhost aponta para o próprio aparelho.
