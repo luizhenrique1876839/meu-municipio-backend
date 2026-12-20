@@ -2,7 +2,6 @@ const express = require("express");
 const cors = require("cors");
 const path = require("path");
 const fs = require("fs");
-const Database = require("better-sqlite3");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -11,55 +10,91 @@ app.use(cors());
 app.use(express.json());
 
 const dataDir = path.join(__dirname, "..", "data");
-if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
+const dataFile = path.join(dataDir, "localizacoes.json");
 
-const db = new Database(path.join(dataDir, "municipios.db"));
-db.pragma("journal_mode = WAL");
+if (!fs.existsSync(dataDir)) {
+  fs.mkdirSync(dataDir, { recursive: true });
+}
+if (!fs.existsSync(dataFile)) {
+  fs.writeFileSync(dataFile, "[]", "utf8");
+}
 
-db.exec(`
-  CREATE TABLE IF NOT EXISTS localizacoes (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    latitude REAL NOT NULL,
-    longitude REAL NOT NULL,
-    municipio TEXT NOT NULL,
-    estado TEXT,
-    codigo_ibge TEXT,
-    endereco TEXT,
-    criado_em TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
-  )
-`);
+function lerRegistros() {
+  try {
+    return JSON.parse(fs.readFileSync(dataFile, "utf8"));
+  } catch (error) {
+    console.error("Erro ao ler os registros:", error);
+    return [];
+  }
+}
+
+function salvarRegistros(registros) {
+  fs.writeFileSync(dataFile, JSON.stringify(registros, null, 2), "utf8");
+}
 
 app.get("/health", (_req, res) => {
   res.json({ status: "ok", mensagem: "API Meu Município funcionando" });
 });
 
 app.post("/localizacoes", (req, res) => {
-  const { latitude, longitude, municipio, estado = "PE", codigo_ibge = null, endereco = null } = req.body || {};
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || !municipio || typeof municipio !== "string") {
-    return res.status(400).json({ erro: "Informe latitude, longitude e municipio válidos." });
+  const {
+    latitude,
+    longitude,
+    municipio,
+    estado = "PE",
+    codigo_ibge = null,
+    endereco = null
+  } = req.body || {};
+
+  if (
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    !municipio ||
+    typeof municipio !== "string"
+  ) {
+    return res.status(400).json({
+      erro: "Informe latitude, longitude e municipio válidos."
+    });
   }
 
   try {
-    const result = db.prepare(`
-      INSERT INTO localizacoes (latitude, longitude, municipio, estado, codigo_ibge, endereco)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `).run(latitude, longitude, municipio.trim(), estado, codigo_ibge, endereco);
+    const registros = lerRegistros();
+    const registro = {
+      id: registros.length
+        ? Math.max(...registros.map((item) => Number(item.id) || 0)) + 1
+        : 1,
+      latitude,
+      longitude,
+      municipio: municipio.trim(),
+      estado,
+      codigo_ibge,
+      endereco,
+      criado_em: new Date().toISOString()
+    };
 
-    const registro = db.prepare("SELECT * FROM localizacoes WHERE id = ?").get(result.lastInsertRowid);
+    registros.push(registro);
+    salvarRegistros(registros);
+
     return res.status(201).json(registro);
   } catch (error) {
     console.error("Erro ao salvar localização:", error);
-    return res.status(500).json({ erro: "Não foi possível salvar a localização." });
+    return res.status(500).json({
+      erro: "Não foi possível salvar a localização."
+    });
   }
 });
 
 app.get("/localizacoes", (_req, res) => {
   try {
-    const registros = db.prepare("SELECT * FROM localizacoes ORDER BY id DESC").all();
-    res.json(registros);
+    const registros = lerRegistros().sort(
+      (a, b) => new Date(b.criado_em) - new Date(a.criado_em)
+    );
+    return res.json(registros);
   } catch (error) {
     console.error("Erro ao listar localizações:", error);
-    res.status(500).json({ erro: "Não foi possível consultar as localizações." });
+    return res.status(500).json({
+      erro: "Não foi possível consultar as localizações."
+    });
   }
 });
 
